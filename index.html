@@ -1,0 +1,203 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>回収マップ｜紙の回収表をスマホの地図に。廃棄・ゴミ収集業者様向け</title>
+<meta name="description" content="コースごとに回収先が地図にピン表示。回収したらタップで完了時刻が残る回収マップ。初期29,800円〜・月20,000円〜。デモ版は1コース・7日間使用可能。会社ごとのログイン制。">
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<style>
+:root{--ink:#04121f;--panel:#0a2236;--line:#1c4258;--green:#39e75f;--yellow:#ffe600;--white:#fff;--muted:#b9cfdd;--amber:#ffb300}
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:"Hiragino Kaku Gothic ProN","Noto Sans JP",sans-serif;background:var(--ink);color:var(--white);line-height:1.75}
+.wrap{max-width:1080px;margin:0 auto;padding:0 20px}
+header{position:sticky;top:0;background:rgba(4,18,31,.92);backdrop-filter:blur(8px);z-index:50;border-bottom:1px solid var(--line)}
+header .wrap{display:flex;justify-content:space-between;align-items:center;padding-top:12px;padding-bottom:12px}
+.logo{font-weight:900;font-size:20px}.logo span{color:var(--green)}
+.cta{display:inline-block;background:var(--yellow);color:#04121f;font-weight:900;padding:14px 28px;border-radius:999px;text-decoration:none;font-size:16px}
+.cta.small{padding:9px 18px;font-size:14px}
+.hero{padding:56px 0 40px;text-align:center}
+.hero h1{font-size:clamp(30px,6vw,54px);line-height:1.3;font-weight:900}
+.hero h1 .y{color:var(--yellow)}.hero h1 .g{color:var(--green)}
+.hero p{color:var(--muted);font-size:clamp(15px,2.4vw,19px);margin:20px auto;max-width:760px}
+.hero img{width:100%;border-radius:18px;border:1px solid var(--line);margin-top:28px}
+.badges{display:flex;gap:10px;justify-content:center;flex-wrap:wrap;margin-top:22px}
+.badge{border:1px solid var(--green);color:var(--green);border-radius:999px;padding:6px 16px;font-weight:800;font-size:14px}
+section{padding:56px 0}
+h2{font-size:clamp(24px,4.5vw,36px);font-weight:900;text-align:center;margin-bottom:14px}
+.lead{text-align:center;color:var(--muted);max-width:760px;margin:0 auto 36px}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:16px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:24px}
+.card h3{font-size:18px;margin-bottom:8px;color:var(--yellow)}
+.card p{color:var(--muted);font-size:15px}
+.phones{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:22px;align-items:start}
+.phone-wrap{text-align:center}
+.phone{background:#071a2b;border:3px solid #2a4d66;border-radius:34px;padding:16px 14px;min-height:440px;text-align:left;box-shadow:0 18px 40px rgba(0,0,0,.45)}
+.phone .brand{font-size:11px;letter-spacing:.18em;color:var(--muted);font-weight:800}
+.phone h4{font-size:19px;margin:6px 0 4px}
+.phone .sub{font-size:12px;color:var(--muted);margin-bottom:16px}
+.phone label{font-size:12px;color:var(--muted);font-weight:700;display:block;margin-bottom:12px}
+.phone input{width:100%;padding:12px;border-radius:10px;border:1px solid var(--line);background:#0d2a42;color:#fff;margin-top:5px;font-size:14px}
+.phone .btn{display:block;text-align:center;background:var(--amber);color:#04121f;font-weight:900;border-radius:12px;padding:13px;margin-top:8px}
+.course{background:#0d2a42;border:1px solid var(--line);border-radius:14px;padding:16px;margin-bottom:12px}
+.course b{font-size:17px}.course .n{color:var(--green);font-weight:900;float:right}
+.course p{color:var(--muted);font-size:12px}
+#demoMap{height:300px;border-radius:14px;overflow:hidden;border:1px solid var(--line)}
+.pin-legend{font-size:12px;color:var(--muted);margin-top:10px}
+.row{display:flex;justify-content:space-between;align-items:center;background:#0d2a42;border:1px solid var(--line);border-radius:12px;padding:12px 14px;margin-bottom:10px;font-size:14px}
+.row small{display:block;color:var(--muted);font-size:11px}
+.done{color:var(--green);font-weight:900;white-space:nowrap}
+.todo{color:#ff7043;font-weight:900;white-space:nowrap}
+.caption{margin-top:14px;font-weight:800}
+.caption p{color:var(--muted);font-weight:400;font-size:14px}
+.price{max-width:720px;margin:0 auto;background:var(--panel);border:2px solid var(--green);border-radius:20px;padding:34px;text-align:center}
+.price .big{font-size:clamp(26px,5vw,40px);font-weight:900;color:var(--yellow)}
+.price ul{text-align:left;max-width:520px;margin:20px auto;color:var(--muted)}
+.flow{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:14px;counter-reset:step}
+.flow .card{text-align:center}
+.flow .num{width:40px;height:40px;border-radius:50%;background:var(--green);color:#04121f;font-weight:900;display:flex;align-items:center;justify-content:center;margin:0 auto 12px;font-size:18px}
+details{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:18px 22px;margin-bottom:12px;max-width:820px;margin-left:auto;margin-right:auto}
+summary{font-weight:800;cursor:pointer}
+details p{color:var(--muted);margin-top:10px}
+.contact{text-align:center;background:linear-gradient(180deg,#0a2236,#04121f);border-top:1px solid var(--line)}
+footer{padding:34px 0;text-align:center;color:var(--muted);font-size:13px;border-top:1px solid var(--line)}
+.note{font-size:12px;color:var(--muted);text-align:center;margin-top:14px}
+</style>
+</head>
+<body>
+<header><div class="wrap"><div class="logo">回収<span>マップ</span></div><a class="cta small" href="#contact">デモを申し込む</a></div></header>
+
+<div class="hero"><div class="wrap">
+<h1>紙の回収表を、<br><span class="y">スマホの地図</span>に変える。<br><span class="g">回収マップ</span>販売中</h1>
+<p>廃棄物・ゴミ収集の業者様へ。コースごとに回収先が地図にピンで並び、回収したらタップで完了時刻が残ります。事務所からも進み具合が見えるので、確認電話が減ります。</p>
+<a class="cta" href="#contact">1コース・7日間デモを申し込む</a>
+<div class="badges"><span class="badge">デモ版 1コース・7日間</span><span class="badge">会社ごとのログイン制</span><span class="badge">初期 29,800円〜</span><span class="badge">月額 20,000円〜</span></div>
+<img src="hero.jpg" alt="回収マップ 売ります 初期29,800円〜 月20,000円〜">
+</div></div>
+
+<section><div class="wrap">
+<h2>こんなお悩みはありませんか</h2>
+<p class="lead">大手向けの管理システムは高すぎる。でも紙と電話のままでは、回収漏れも新人教育も大変です。</p>
+<div class="grid">
+<div class="card"><h3>紙・Excelの回収表</h3><p>変更のたびに印刷し直し。最新版がどれか分からなくなる。</p></div>
+<div class="card"><h3>終わったか確認の電話</h3><p>現場と事務所の間で、毎日何度も確認のやり取りが発生する。</p></div>
+<div class="card"><h3>ベテランしか知らない</h3><p>コースを覚えているのが一人だけ。新人教育に時間がかかる。</p></div>
+<div class="card"><h3>回収漏れが追えない</h3><p>漏れが起きても、どこで・いつ漏れたか後から確認できない。</p></div>
+</div>
+</div></section>
+
+<section><div class="wrap">
+<h2>こういうふうに使えます</h2>
+<p class="lead">画面はダミーデータのデモです。回収先名・住所は架空のものです。</p>
+<div class="phones">
+
+<div class="phone-wrap"><div class="phone">
+<div class="brand">回収マップ</div><h4>ログイン</h4><div class="sub">発行されたIDでログインします</div>
+<label>メールアドレス<input value="" placeholder="example@company.jp" readonly></label>
+<label>パスワード<input type="password" value="" placeholder="••••••••" readonly></label>
+<span class="btn">ログイン</span>
+<p class="pin-legend">IDは会社ごとに発行。IDがない人は入れません。</p>
+</div><div class="caption">1. ログイン<p>会社ごとのID制。他社の回収先は見えません。</p></div></div>
+
+<div class="phone-wrap"><div class="phone">
+<div class="brand">回収マップ</div><h4>コースを選んでください</h4><div class="sub">サンプル回収株式会社（デモ版・残り6日）</div>
+<div class="course"><b>月曜コース</b><span class="n">残り 3件</span><p>回収先 6件 ／ 完了 3件</p></div>
+<p class="pin-legend">デモ版は1コース分です。本契約ではコースを増やせます。</p>
+</div><div class="caption">2. コース選択<p>デモの残り日数も表示されます。</p></div></div>
+
+<div class="phone-wrap"><div class="phone">
+<div class="brand">月曜コース</div><h4>回収先マップ</h4><div class="sub">残り 3件 ／ 完了 3件</div>
+<div id="demoMap"></div>
+<p class="pin-legend">● 回収済み　● 未回収（ダミー住所のピンです）</p>
+</div><div class="caption">3. 地図にピン表示<p>住所から自動でピンが立ちます。</p></div></div>
+
+<div class="phone-wrap"><div class="phone">
+<div class="brand">月曜コース</div><h4>回収チェック</h4><div class="sub">残り 3件</div>
+<div class="row"><div>サンプル商店<small>ダミー町1-1</small></div><span class="done">✓ 8:12</span></div>
+<div class="row"><div>デモ食堂<small>ダミー町2-3</small></div><span class="done">✓ 8:26</span></div>
+<div class="row"><div>サンプル医院<small>ダミー町3-5</small></div><span class="done">✓ 8:41</span></div>
+<div class="row"><div>デモ美容室<small>ダミー町4-2</small></div><span class="todo">未回収</span></div>
+<div class="row"><div>サンプル薬局<small>ダミー町5-7</small></div><span class="todo">未回収</span></div>
+<div class="row"><div>デモ保育園<small>ダミー町6-1</small></div><span class="todo">未回収</span></div>
+</div><div class="caption">4. 回収済みチェック<p>タップで完了時刻が残ります。</p></div></div>
+
+</div>
+<p class="note">既存の回収先リストはExcel／CSVで一括取り込みできます（Shift_JIS・UTF-8対応）。1件ずつの追加・修正・削除も可能です。</p>
+</div></section>
+
+<section><div class="wrap">
+<h2>セキュリティとデモ版</h2>
+<p class="lead">回収先リストは会社の営業資産です。誰でも入れる形にはしていません。</p>
+<div class="grid">
+<div class="card"><h3>会社ごとのログイン制</h3><p>メールアドレス＋パスワードのIDを会社ごとに発行します。IDがない人はログインできません。</p></div>
+<div class="card"><h3>他社のデータは見えません</h3><p>会社ごとにデータを分離。別の会社のIDでは、他社の回収先は表示も書き換えもできません。</p></div>
+<div class="card"><h3>デモ版は1コース・7日間</h3><p>デモIDは1コース分を発行から7日間使用可能。期限を過ぎると自動でデータにアクセスできなくなります。本契約では複数コースを使えます。</p></div>
+<div class="card"><h3>解約時のデータ返却</h3><p>解約時は回収先データをCSVでお返しします。</p></div>
+</div>
+</div></section>
+
+<section><div class="wrap">
+<h2>価格</h2>
+<p class="lead">買い切りではなく、初期設定費用＋月額運営費です。クラウド保存・問い合わせ対応・軽微な修正まで含みます。</p>
+<div class="price">
+<div class="big">初期 29,800円〜 ／ 月額 20,000円〜</div>
+<ul>
+<li>初期設定費用：49,800円（年間契約なら20,000円OFFで29,800円）</li>
+<li>月額運営費：1コース5,000円、最低20,000円</li>
+<li>例：4コースなら初期29,800円（年間契約）＋月額20,000円</li>
+<li>初期設定に含む：コース作成、回収先データ登録とピン配置の代行、ログインID発行、使い方のご説明</li>
+<li>月額に含む：クラウド保存・バックアップ、問い合わせ対応、軽微な修正</li>
+<li>含まれないもの：請求書発行、配車の自動最適化、大きな機能追加（別途お見積もり）</li>
+</ul>
+<a class="cta" href="#contact">まずは1コース・7日間デモから</a>
+</div>
+</div></section>
+
+<section><div class="wrap">
+<h2>導入の流れ</h2>
+<div class="flow">
+<div class="card"><div class="num">1</div><h3>お問い合わせ</h3><p>コース数と回収先のおおよその件数をお知らせください。</p></div>
+<div class="card"><div class="num">2</div><h3>1コース・7日間デモ</h3><p>1コース分のデモIDを発行します。実際のスマホで触ってください。</p></div>
+<div class="card"><div class="num">3</div><h3>お見積もり</h3><p>コース数と件数をもとに見積書を発行します。</p></div>
+<div class="card"><div class="num">4</div><h3>データ登録</h3><p>回収先リストをいただき、登録とピン配置を代行します。</p></div>
+<div class="card"><div class="num">5</div><h3>運用開始</h3><p>使い方をご説明し、現場と事務所で使い始めます。</p></div>
+</div>
+</div></section>
+
+<section><div class="wrap">
+<h2>よくあるご質問</h2>
+<details><summary>回収先リストは紙しかありません。大丈夫ですか。</summary><p>ご相談ください。ExcelやCSVでいただけると一番早く取り込めますが、紙の場合の進め方もご提案します。</p></details>
+<details><summary>スマホが苦手なスタッフでも使えますか。</summary><p>ボタンと文字を大きくし、回収済みはタップするだけの形にしています。使い方のご説明も初期設定に含まれます。</p></details>
+<details><summary>デモ版はどうやって使えますか。</summary><p>お問い合わせ後にデモIDを発行します。1コース分を発行から7日間、実際の画面をスマホでお試しいただけます。期限後は自動でアクセスできなくなります。</p></details>
+<details><summary>他の会社に回収先リストが見えることはありませんか。</summary><p>会社ごとのログイン制で、データも会社ごとに分けています。他社のIDでは表示も書き換えもできません。</p></details>
+<details><summary>解約したらデータはどうなりますか。</summary><p>回収先データをCSVでお返しします。</p></details>
+</div></section>
+
+<section class="contact" id="contact"><div class="wrap">
+<h2>まずは1コース・7日間デモから</h2>
+<p class="lead">コース数と回収先のおおよその件数を書いてお送りください。デモIDを発行します。</p>
+<a class="cta" href="mailto:high.priestess.nyc@gmail.com?subject=%E5%9B%9E%E5%8F%8E%E3%83%9E%E3%83%83%E3%83%97%E3%83%87%E3%83%A2%E5%B8%8C%E6%9C%9B&body=%E4%BC%9A%E7%A4%BE%E5%90%8D%EF%BC%9A%0A%E3%82%B3%E3%83%BC%E3%82%B9%E6%95%B0%EF%BC%9A%0A%E5%9B%9E%E5%8F%8E%E5%85%88%E3%81%AE%E3%81%8A%E3%81%8A%E3%82%88%E3%81%9D%E3%81%AE%E4%BB%B6%E6%95%B0%EF%BC%9A">メールでデモを申し込む</a>
+<p class="note">販売：M3S Works（代表 佐藤真二）／ high.priestess.nyc@gmail.com</p>
+</div></section>
+
+<footer>回収マップ｜M3S Works</footer>
+
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script>
+var map = L.map('demoMap', {scrollWheelZoom:false}).setView([31.5600,130.5600], 13);
+L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{attribution:'© OpenStreetMap contributors'}).addTo(map);
+var pins = [
+  ['サンプル商店（ダミー）',31.5665,130.5520,true],
+  ['デモ食堂（ダミー）',31.5630,130.5580,true],
+  ['サンプル医院（ダミー）',31.5590,130.5650,true],
+  ['デモ美容室（ダミー）',31.5555,130.5530,false],
+  ['サンプル薬局（ダミー）',31.5525,130.5610,false],
+  ['デモ保育園（ダミー）',31.5680,130.5690,false]
+];
+pins.forEach(function(p){
+  var icon = L.divIcon({className:'',html:'<div style="width:20px;height:20px;border-radius:50% 50% 50% 0;transform:rotate(-45deg);background:'+(p[3]?'#39e75f':'#ff7043')+';border:2px solid #fff"></div>',iconSize:[20,20],iconAnchor:[10,18]});
+  L.marker([p[1],p[2]],{icon:icon}).addTo(map).bindPopup(p[0]+(p[3]?' 回収済み':' 未回収'));
+});
+</script>
+</body>
+</html>
